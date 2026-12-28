@@ -26,7 +26,7 @@ Both maternal education and Hispanic ethnicity modified the association for each
 
 ## Study design and analysis
 
-I pooled four annual public-use files from the CDC’s National Immunization Survey–Teen (NIS-Teen) for a repeated cross-sectional analysis. Parents reported whether a provider recommended vaccination. Provider records established vaccination status.
+I pooled four annual public-use files from the CDC’s National Immunization Survey–Teen (NIS-Teen) for a repeated cross-sectional analysis. Parents reported if a provider recommended vaccination. Provider records established vaccination status.
 
 | Sample selection | Records remaining |
 | --- | ---: |
