@@ -1,0 +1,2186 @@
+---
+title: "Provider Recommendation, Maternal Education, and Hispanic Ethnicity in Adolescent HPV Vaccination"
+author: "Valentina Gomez"
+date: "2026-12-07"
+output:
+  pdf_document: default
+  html_document: default
+  word_document: default
+---
+
+```{r include=FALSE}
+# Render from a fresh R session.
+```
+
+# Data Preparation
+```{r echo=TRUE}
+# Load packages
+library(tidyverse)
+library(readxl)
+library(survey)
+library(srvyr)
+library(kableExtra)
+library(ggplot2)
+library(dplyr)
+library(DiagrammeR)
+library(DiagrammeRsvg)
+library(rsvg)
+library(knitr)
+```
+```{r}
+
+# Load annual NIS-Teen datasets.
+# See README.md for the expected file names and data folder.
+
+load("data/NISTEENPUF20.RData")
+load("data/NISTEENPUF21.RData")
+load("data/NISTEENPUF22.RData")
+load("data/NISTEENPUF23.RData")
+```
+
+```{r}
+# Verify the number of observations and variables in each annual dataset
+dim(NISTEENPUF20)
+dim(NISTEENPUF21)
+dim(NISTEENPUF22)
+dim(NISTEENPUF23)
+```
+```{r include=FALSE}
+# Looking at variables in dataset
+names(NISTEENPUF20)
+names(NISTEENPUF21)
+names(NISTEENPUF22)
+names(NISTEENPUF23)
+```
+```{r}
+# Defining variables based on my research aims
+vars <- c(
+  "YEAR",
+  "SEQNUMT",
+  "HPVI_RECOM",
+  "HPVI_ANY",
+  "P_UTDHPV",
+  "P_UTDHPV_15INT",
+  "EDUC1",
+  "I_HISP_K",
+  "AGE",
+  "SEX",
+  "RACEETHK",
+  "CEN_REG",
+  "INCPORAR",
+  "INCPOV1",
+  "INS_STAT2_I",
+  "LANGUAGE",
+  "PDAT2",
+  "PROVWT_C",
+  "STRATUM"
+)
+
+# Verify Variable Availability Across Survey Years
+lapply(
+  list(
+    `2020` = NISTEENPUF20,
+    `2021` = NISTEENPUF21,
+    `2022` = NISTEENPUF22,
+    `2023` = NISTEENPUF23
+  ),
+  function(x) vars[vars %in% names(x)] #Checking to see whether same variables are in each dataset
+)
+```
+```{r}
+#Verify variable classes across all four survey years before combining datasets
+sapply(NISTEENPUF20[vars], class)
+sapply(NISTEENPUF21[vars], class)
+sapply(NISTEENPUF22[vars], class)
+sapply(NISTEENPUF23[vars], class)
+```
+#Prelminary Data Validation
+```{r}
+#Making the datasets a grouped object
+datasets <- list(
+  `2020` = NISTEENPUF20,
+  `2021` = NISTEENPUF21,
+  `2022` = NISTEENPUF22,
+  `2023` = NISTEENPUF23
+)
+#PARENT-REPORTED PROVIDER RECOMMENDATION 
+lapply(
+  datasets,
+  function(x) table(x$HPVI_RECOM, useNA = "ifany") 
+)
+```
+```{r}
+#EDUCATION LEVEL OF MOTHER WITH 4 CATEGORIES
+lapply(
+  datasets,
+  function(x) table(x$EDUC1, useNA = "ifany")
+)
+```
+```{r}
+#HISPANIC ETHNICITY 
+lapply(
+  datasets,
+  function(x) table(x$I_HISP_K, useNA = "ifany")
+)
+```
+```{r}
+#UP-TO-DATE FLAG (PROV INFO): 1+ HUMAN PAPILLOMAVIRUS SHOT, EXCLUDING ANY VACCINATIONS AFTER THE RDD INTERVIEW DATE.
+lapply(
+  datasets,
+  function(x) table(x$P_UTDHPV, useNA = "ifany")
+)
+```
+(NA Values make sense because only adolescents with adequate provider data could have provider-verified HPV vaccination status)
+```{r}
+#3+ HUMAN PAPILLOMAVIRUS SHOTS, OR 2+ HUMAN PAPILLOMAVIRUS SHOTS WITH FIRST SHOT RECEIVED BEFORE AGE 15 AND INTERVAL BETWEEN 1ST AND 2ND SHOTS AT LEAST 5 MONTHS-4 DAYS, EXCLUDING ANY VACCINATIONS AFTER THE RDD INTERVIEW DATE.
+lapply(
+  datasets,
+  function(x) table(x$P_UTDHPV_15INT, useNA = "ifany")
+)
+```
+```{r}
+#SEX OF TEEN
+lapply(
+  datasets,
+  function(x) table(x$SEX, useNA = "ifany")
+)
+```
+
+```{r}
+#RACE/ETHNICITY OF TEEN WITH MULTIRACE CATEGORY
+lapply(
+  datasets,
+  function(x) table(x$RACEETHK, useNA = "ifany")
+)
+```
+```{r}
+#CENSUS REGION
+lapply(
+  datasets,
+  function(x) table(x$CEN_REG, useNA = "ifany")
+)
+```
+```{r}
+#AGE OF TEEN
+lapply(
+  datasets,
+  function(x) table(x$AGE, useNA = "ifany")
+)
+```
+```{r}
+#POVERTY LEVEL
+lapply(
+  datasets,
+  function(x) table(x$INCPOV1, useNA = "ifany")
+)
+```
+
+```{r}
+#INSURANCE STATUS OF TEEN
+lapply(
+  datasets,
+  function(x) table(x$INS_STAT2_I, useNA = "ifany")
+)
+```
+```{r}
+#ADEQUATE PROVIDER DATA FLAG
+lapply(
+  datasets,
+  function(x) table(x$PDAT2, useNA = "ifany")
+)
+```
+
+```{r}
+#INTERVIEW LANGUAGE
+lapply(
+  datasets,
+  function(x) table(x$LANGUAGE, useNA = "ifany")
+)
+```
+```{r}
+#RECEIPT OF ANY HPV SHOTS BY TEEN
+lapply(
+  datasets,
+  function(x) table(x$HPVI_ANY, useNA = "ifany")
+)
+```
+
+```{r}
+#INTERVIEW YEAR
+lapply(
+  datasets,
+  function(x) table(x$YEAR, useNA = "ifany")
+)
+```
+```{r}
+#INCOME TO POVERTY RATIO
+lapply(
+  datasets,
+  function(x) summary(x$INCPORAR)
+)
+```
+```{r}
+#PROVIDER PHASE WEIGHT
+lapply(
+  datasets,
+  function(x) summary(x$PROVWT_C)
+)
+```
+```{r}
+#STRATUM
+lapply(
+  datasets,
+  function(x) c(
+    min = min(x$STRATUM, na.rm = TRUE),
+    max = max(x$STRATUM, na.rm = TRUE),
+    unique = length(unique(x$STRATUM)),
+    missing = sum(is.na(x$STRATUM))
+  )
+)
+```
+
+```{r}
+# Retain selected variables from each annual dataset
+nis20 <- NISTEENPUF20[, vars]
+nis21 <- NISTEENPUF21[, vars]
+nis22 <- NISTEENPUF22[, vars]
+nis23 <- NISTEENPUF23[, vars]
+```
+```{r}
+# Verify dataset dimensions after variable selection 
+dim(nis20)
+dim(nis21)
+dim(nis22)
+dim(nis23)
+```
+#Appending the four annual datasets and checking # of observations
+```{r}
+#Pool the four annual NIS-Teen datasets
+nis_all <- bind_rows(nis20, nis21, nis22, nis23)
+
+#Verifying dimensions and distributions of observations by survey year
+dim(nis_all) 
+
+# Confirm that no observations were lost during pooling
+table(nis_all$YEAR, useNA = "ifany")
+
+```
+#Stratum survey design variable for 54 strata across 4 years
+
+```{r}
+# Create year-specific stratum identifiers for the pooled survey design
+nis_all <- nis_all %>%
+  mutate(
+    STRATUM_YEAR = interaction(YEAR, STRATUM, drop = TRUE) 
+  )
+
+# Verify the number of unique year-specific strata
+length(unique(nis_all$STRATUM_YEAR))
+```
+#Variable recoding and cleaning 
+## Exposure: Provider HPV Recommendation 
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    hpv_recom = case_when(
+      HPVI_RECOM == 1 ~ 1,
+      HPVI_RECOM == 2 ~ 0,
+      HPVI_RECOM %in% c(77, 99) ~ NA_real_, # Recode refusal and "don't know" as missing
+      TRUE ~ NA_real_
+    )
+  )
+```
+```{r}
+#Quality-control check
+table(
+  nis_all$HPVI_RECOM,
+  nis_all$hpv_recom,
+  useNA = "ifany"
+)
+```
+##Primary Outcome: HPV Vaccination Initiation
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    hpv_init = case_when(
+      P_UTDHPV == 1 ~ 1,
+      P_UTDHPV == 0 ~ 0,
+      TRUE ~ NA_real_
+    )
+  )
+#Quality-control check
+table(
+  nis_all$P_UTDHPV,
+  nis_all$hpv_init,
+  useNA = "ifany"
+)
+```
+##Secondary Outcome: HPV Up-to-date Status
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    hpv_utd = case_when(
+      P_UTDHPV_15INT == 1 ~ 1,
+      P_UTDHPV_15INT == 0 ~ 0,
+      TRUE ~ NA_real_
+    )
+  )
+#Quality-control check
+table(
+  nis_all$P_UTDHPV_15INT,
+  nis_all$hpv_utd,
+  useNA = "ifany"
+)
+```
+## Effect Modifier: Maternal Educational Attainment
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    maternal_edu = factor(
+      EDUC1,
+      levels = c(1, 2, 3, 4),
+      labels = c(
+        "<12 years",
+        "12 years",
+        ">12 years, non-college grad",
+        "College graduate"
+      )
+    )
+  )
+#Quality-control check
+table(
+  nis_all$EDUC1,
+  nis_all$maternal_edu,
+  useNA = "ifany"
+)
+```
+##Effect modifier: Hispanic Ethnicity
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    hispanic = factor(
+      I_HISP_K,
+      levels = c(2, 1), #putting 2 first so that Non-Hispanic becomes the reference category for later regression
+      labels = c("Non-Hispanic", "Hispanic")
+    )
+  )
+#Quality-control check
+table(
+  nis_all$I_HISP_K,
+  nis_all$hispanic,
+  useNA = "ifany"
+)
+```
+##Covariates
+Sex
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    sex = factor(
+      SEX,
+      levels = c(1, 2),
+      labels = c("Male", "Female")
+    )
+  )
+```
+```{r}
+#Quality-control check
+table(
+  nis_all$SEX,
+  nis_all$sex,
+  useNA = "ifany"
+)
+```
+Race/ethnicity factor
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    race_eth = factor(
+      RACEETHK,
+      levels = c(2, 3, 4, 1),
+      labels = c(
+        "Non-Hispanic White",
+        "Non-Hispanic Black",
+        "Non-Hispanic Other/Multiple",
+        "Hispanic"
+      )
+    )
+  )
+#Quality-control check
+table(
+  nis_all$RACEETHK,
+  nis_all$race_eth,
+  useNA = "ifany"
+)
+```
+Census Region
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    region = factor(
+      CEN_REG,
+      levels = c(1, 2, 3, 4),
+      labels = c(
+        "Northeast",
+        "Midwest",
+        "South",
+        "West"
+      )
+    )
+  )
+#Quality-control check
+table(
+  nis_all$CEN_REG,
+  nis_all$region,
+  useNA = "ifany"
+)
+```
+Insurance Status
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    insurance = factor(
+      INS_STAT2_I,
+      levels = c(1, 2, 3, 4),
+      labels = c(
+        "Private only",
+        "Any Medicaid",
+        "Other insurance",
+        "Uninsured"
+      )
+    )
+  )
+#Quality-control check
+table(
+  nis_all$INS_STAT2_I,
+  nis_all$insurance,
+  useNA = "ifany"
+)
+```
+Poverty
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    poverty = factor(
+      na_if(as.numeric(INCPOV1), 4),
+      levels = c(1, 2, 3),
+      labels = c(
+        "Above poverty, >$75k",
+        "Above poverty, <=$75k",
+        "Below poverty"
+      )
+    )
+  )
+#Quality-control check
+table(
+  nis_all$INCPOV1,
+  nis_all$poverty,
+  useNA = "ifany"
+)
+```
+Age
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    age = as.numeric(AGE)
+  )
+```
+```{r}
+table(
+  nis_all$AGE,
+  nis_all$age,
+  useNA = "ifany"
+)
+```
+Year
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    year = factor(
+      YEAR,
+      levels = c(2020, 2021, 2022, 2023)
+    )
+  )
+table(
+  nis_all$YEAR,
+  nis_all$year,
+  useNA = "ifany"
+)
+```
+Adequate provider data 
+```{r}
+nis_all <- nis_all %>%
+  mutate(
+    adequate_provider = case_when(
+      PDAT2 == 1 ~ 1,
+      PDAT2 == 2 ~ 0,
+      TRUE ~ NA_real_
+    )
+  )
+```
+```{r}
+table(
+  nis_all$PDAT2,
+  nis_all$adequate_provider,
+  useNA = "ifany"
+)
+```
+#Creating the complete-case sample 
+```{r}
+# Creating a complete-case analytic sample with adequate provider data,
+# valid survey weights, and no missing values on planned analysis variables.
+nis_all <- nis_all %>%
+  mutate(
+    analytic_sample =
+      adequate_provider == 1 &
+      !is.na(PROVWT_C) &
+      !is.na(hpv_recom) &
+      !is.na(hpv_init) &
+      !is.na(hpv_utd) &
+      !is.na(maternal_edu) &
+      !is.na(hispanic) &
+      !is.na(age) &
+      !is.na(sex) &
+      !is.na(race_eth) &
+      !is.na(region) &
+      !is.na(insurance) &
+      !is.na(poverty) &
+      !is.na(SEQNUMT) &
+      !is.na(year)
+  )
+```
+
+```{r}
+table(nis_all$analytic_sample)
+```
+
+```{r}
+# Verify analytic sample eligibility
+table(nis_all$analytic_sample, useNA = "ifany")
+
+# Calculate final complete-case sample size
+sum(nis_all$analytic_sample, na.rm = TRUE)
+
+# Confirm consistency with the reported analytic sample
+stopifnot(sum(nis_all$analytic_sample, na.rm = TRUE) == 63389)
+```
+Of the 176,702 pooled observations, 63,389 met all analytic sample eligibility criteria.
+
+```{r}
+#Calculate sample sizes at each stage of analytical sample selection
+nis_all %>%
+  summarise(
+    full_pooled_dataset = n(),
+    adequate_provider_weight = sum(
+      adequate_provider == 1 & !is.na(PROVWT_C)
+    ),
+    provider_plus_recommendation = sum(
+      adequate_provider == 1 &
+      !is.na(PROVWT_C) &
+      !is.na(hpv_recom)
+    ),
+    final_complete_sample = sum(analytic_sample)
+  )
+```
+```{r}
+#Check distribution of the final analytic sample across survey years.
+nis_all %>%
+  filter(analytic_sample) %>%
+  count(year)
+```
+
+# Preparation of Survey Design Variables
+```{r}
+# Create unique teen-level PSU identifiers across survey years
+nis_all <- nis_all %>%
+  mutate(
+    PSU_YEAR = interaction(YEAR, SEQNUMT, drop = TRUE)
+  )
+```
+```{r}
+# Divide provider-phase weights by four for pooled descriptive estimates
+nis_all <- nis_all %>%
+  mutate(
+    PROVWT_POOLED = PROVWT_C / 4
+  )
+```
+# Specification of the Complex Survey Design
+## Original Provider-Phase Weights
+```{r}
+# Construct the provider-phase survey design using original survey weights
+# and year-specific PSU and stratum identifiers.
+# Retain all observations with adequate provider data and non-missing
+# provider-phase weights before restricting to the analytic subpopulation.
+
+design_provider <- svydesign(
+  ids = ~PSU_YEAR,
+  strata = ~STRATUM_YEAR,
+  weights = ~PROVWT_C,
+  data = nis_all %>%
+    filter(
+      adequate_provider == 1,
+      !is.na(PROVWT_C)
+    )
+)
+```
+```{r}
+# Restrict the survey design to the complete-case analytic subpopulation.
+design_analysis <- subset(
+  design_provider,
+  analytic_sample
+)
+```
+# Pooled Provider-Phase Weights
+```{r}
+# Define the pooled provider-phase survey design using
+# weights adjusted for four survey years
+design_pooled <- svydesign(
+  ids = ~PSU_YEAR,
+  strata = ~STRATUM_YEAR,
+  weights = ~PROVWT_POOLED,
+  data = nis_all %>%
+    filter(
+      adequate_provider == 1,
+      !is.na(PROVWT_POOLED)
+    )
+)
+# Restrict the pooled survey design to the complete-case
+# analytic subpopulation
+design_pooled_analysis <- subset(
+  design_pooled,
+  analytic_sample
+)
+```
+
+```{r}
+# Verify the sample size of both analytic survey designs
+nrow(design_analysis$variables)
+nrow(design_pooled_analysis$variables)
+```
+
+# Table 1: Descriptive characteristics of the analytic sample
+
+## Prepatation of Descriptive Variables
+```{r}
+# Create labeled categorical variables for descriptive reporting in Table 1
+design_table1 <- update(
+  design_pooled_analysis,
+
+  hpv_initiation = factor(
+    hpv_init,
+    levels = c(1, 0),
+    labels = c("Yes", "No")
+  ),
+
+  provider_recommendation = factor(
+    hpv_recom,
+    levels = c(0, 1),
+    labels = c("No", "Yes")
+  ),
+
+  age_group = factor(
+    age,
+    levels = c(13, 14, 15, 16, 17)
+  )
+)
+```
+## Calculation of Descriptive Statistics
+```{r}
+# Extract the underlying data for unweighted counts
+d <- design_table1$variables
+
+# Define a helper function to generate unweighted counts and
+#Survey weighted column percentages for categorical characteristics
+make_table1_rows <- function(var, label) {
+
+  # Unweighted counts by HPV initiation group
+  n_by <- table(
+    d[[var]],
+    d$hpv_initiation
+  )
+
+  # Survey-weighted percentages within HPV initiation groups
+  wt_by <- 100 * prop.table(
+    svytable(
+      as.formula(
+        paste0("~", var, " + hpv_initiation")
+      ),
+      design_table1
+    ),
+    margin = 2
+  )
+
+  # Extract factor levels
+  lev <- levels(d[[var]])
+
+  # Create characteristic heading row
+  heading <- data.frame(
+  Characteristic = label,
+  Yes = "",
+  No = ""
+)
+
+  # Format category rows as unweighted n (weighted %)
+  rows <- data.frame(
+    Characteristic = paste0("   ", lev),
+
+    Yes = sprintf(
+      "%s (%.2f)",
+      formatC(
+        as.numeric(n_by[lev, "Yes"]),
+        format = "d",
+        big.mark = ","
+      ),
+      as.numeric(wt_by[lev, "Yes"])
+    ),
+
+    No = sprintf(
+      "%s (%.2f)",
+      formatC(
+        as.numeric(n_by[lev, "No"]),
+        format = "d",
+        big.mark = ","
+      ),
+      as.numeric(wt_by[lev, "No"])
+    )
+  )
+
+  rbind(heading, rows)
+}
+```
+## Assembly of Table 1
+```{r}
+#Assemble descriptive characteristics by HPV vaccine initiation status
+table1 <- bind_rows(
+
+  make_table1_rows(
+    "sex",
+    "Sex"
+  ),
+
+  make_table1_rows(
+    "age_group",
+    "Age, y"
+  ),
+
+  make_table1_rows(
+    "race_eth",
+    "Race and ethnicity"
+  ),
+
+  make_table1_rows(
+    "region",
+    "US Census region"
+  ),
+
+  make_table1_rows(
+    "insurance",
+    "Insurance status"
+  ),
+
+  make_table1_rows(
+    "poverty",
+    "Poverty status"
+  ),
+
+  make_table1_rows(
+    "year",
+    "Survey year"
+  ),
+
+  make_table1_rows(
+    "provider_recommendation",
+    "Provider recommendation"
+  ),
+
+  make_table1_rows(
+    "maternal_edu",
+    "Maternal educational attainment"
+  ),
+
+  make_table1_rows(
+    "hispanic",
+    "Hispanic ethnicity"
+  )
+)
+
+rownames(table1) <- NULL
+```
+## Formatting of Table 1 
+
+```{r}
+# Identify characteristic heading rows for bold formatting
+heading_rows <- which(table1$Yes == "" & table1$No == "")
+
+# Generate publication-ready descriptive table
+kableExtra::kbl(
+  table1,
+  format = "latex",
+  booktabs = TRUE,
+  row.names = FALSE,
+  caption = "Descriptive characteristics of adolescents by HPV vaccine initiation, NIS-Teen 2020-2023",
+  col.names = c(
+    "Characteristic",
+    "HPV initiation: Yes, n (weighted %)",
+    "HPV initiation: No, n (weighted %)"
+  ),
+  align = c("l", "c", "c"),
+  escape = TRUE
+) %>%
+  kableExtra::kable_styling(
+    latex_options = c("hold_position", "scale_down"),
+    font_size = 9,
+    full_width = FALSE
+  ) %>%
+  kableExtra::row_spec(
+    heading_rows,
+    bold = TRUE
+  ) %>%
+  kableExtra::column_spec(
+    1,
+    width = "5cm"
+  ) %>%
+  kableExtra::column_spec(
+    2:3,
+    width = "4cm"
+  ) %>%
+  kableExtra::footnote(
+    general = "Values are unweighted n (survey-weighted %).",
+    general_title = "Note: ",
+    threeparttable = TRUE
+  )
+```
+##Table 2: Associations With HPV Provider Recommendation and Vaccination Outcomes
+
+## Maternal Education and Provider Recommendation 
+
+### Crude Model 
+```{r}
+# Crude association between maternal education
+# and provider recommendation
+
+model_edu_crude <- svyglm(
+  hpv_recom ~ maternal_edu,
+  design = design_analysis,
+  family = quasipoisson(link = "log")
+)
+
+summary(model_edu_crude)
+```
+```{r}
+#Extract crude prevalence ratios and 95% confidence intervals
+exp(cbind(
+  PR = coef(model_edu_crude),
+  confint(model_edu_crude)
+))
+```
+### Adjusted Model 
+```{r}
+
+# Adjusted association between maternal education
+# and provider recommendation
+
+model_edu_adjusted <- svyglm(
+  hpv_recom ~ maternal_edu +
+    age +
+    sex +
+    race_eth +
+    region +
+    insurance +
+    poverty +
+    year,
+  design = design_analysis,
+  family = quasipoisson(link = "log")
+)
+
+summary(model_edu_adjusted)
+
+# Extract adjusted prevalence raitos and 95% confidence intervals
+
+exp(cbind(
+  PR = coef(model_edu_adjusted),
+  confint(model_edu_adjusted)
+))
+```
+## Hispanic Ethnicity and Provider Recommendation
+
+### Crude Model 
+```{r}
+# Estimate crude prevalence ratios for the association
+# between Hispanic ethnicity and provider recommendation
+
+model_hisp_crude <- svyglm(
+  hpv_recom ~ hispanic,
+  design = design_analysis,
+  family = quasipoisson(link = "log")
+)
+
+summary(model_hisp_crude)
+
+# Extract crude prevalence ratios and 95% confidence intervals
+exp(cbind(
+  PR = coef(model_hisp_crude),
+  confint(model_hisp_crude)
+))
+```
+### Preparation of Race Indicators for Hispanic Ethnicity Models
+```{r}
+# Create race indicators to permit adjustment for race
+# without introducing collinearity with Hispanic ethnicity
+design_analysis <- update(
+  design_analysis,
+  nh_black = ifelse(race_eth == "Non-Hispanic Black", 1, 0),
+  nh_other = ifelse(race_eth == "Non-Hispanic Other/Multiple", 1, 0)
+)
+```
+### Adjusted Model
+```{r}
+# Estimate adjusted prevalence ratios for the association
+# between Hispanic ethnicity and provider recommendation
+
+model_hisp_adjusted <- svyglm(
+  hpv_recom ~ hispanic +
+    age +
+    sex +
+    nh_black +
+    nh_other +
+    region +
+    insurance +
+    poverty +
+    year,
+  design = design_analysis,
+  family = quasipoisson(link = "log")
+)
+
+summary(model_hisp_adjusted)
+# Extract adjusted prevalence ratios and 95% confidence intervals
+exp(cbind(
+  PR = coef(model_hisp_adjusted),
+  confint(model_hisp_adjusted)
+))
+```
+## Provider Recommendation and HPV Vaccine Initiation
+
+### Crude Model
+```{r}
+# Estimate crude prevalence ratios for the association
+# between provider recommendation and HPV vaccine initiation
+
+model_init_crude <- svyglm(
+  hpv_init ~ hpv_recom,
+  design = design_analysis,
+  family = quasipoisson(link = "log")
+)
+
+summary(model_init_crude)
+
+# Extract crude prevalence ratios and 95% confidence intervals
+exp(cbind(
+  PR = coef(model_init_crude),
+  confint(model_init_crude)
+))
+```
+### Adjusted Model
+```{r}
+# Adjusted association between provider recommendation
+# and HPV vaccine initiation
+
+model_init_adjusted <- svyglm(
+  hpv_init ~ hpv_recom +
+    age +
+    sex +
+    race_eth +
+    region +
+    insurance +
+    poverty +
+    year,
+  design = design_analysis,
+  family = quasipoisson(link = "log")
+)
+
+summary(model_init_adjusted)
+
+# Extract adjusted prevalence ratios and 95% confidence intervals
+exp(cbind(
+  PR = coef(model_init_adjusted),
+  confint(model_init_adjusted)
+))
+```
+## Provider Recommendation and HPV Up-to-Date Status
+
+### Crude Model
+```{r}
+# Estimate crude prevalence ratios for the association
+# between provider recommendation and HPV up-to-date status
+
+model_utd_crude <- svyglm(
+  hpv_utd ~ hpv_recom,
+  design = design_analysis,
+  family = quasipoisson(link = "log")
+)
+
+summary(model_utd_crude)
+
+# Extract crude prevalence ratios and 95% confidence intervals
+exp(cbind(
+  PR = coef(model_utd_crude),
+  confint(model_utd_crude)
+))
+```
+### Adjusted Model
+```{r}
+# Estimate adjusted prevalence ratios for the association
+# between provider recommendation and HPV up-to-date status
+
+model_utd_adjusted <- svyglm(
+  hpv_utd ~ hpv_recom +
+    age +
+    sex +
+    race_eth +
+    region +
+    insurance +
+    poverty +
+    year,
+  design = design_analysis,
+  family = quasipoisson(link = "log")
+)
+
+summary(model_utd_adjusted)
+# Extract adjusted prevalence ratios and 95% confidence intervals
+exp(cbind(
+  PR = coef(model_utd_adjusted),
+  confint(model_utd_adjusted)
+))
+```
+## Extraction of Regression Estimates
+```{r}
+# Define a helper function to extract prevalence ratios,
+# 95% confidence intervals, and p-values for selected model terms
+
+get_pr <- function(model, term) {
+
+  ci <- confint(model)[term, ]
+  p <- summary(model)$coefficients[term, "Pr(>|t|)"]
+
+  data.frame(
+    PR = exp(coef(model)[term]),
+    lower = exp(ci[1]),
+    upper = exp(ci[2]),
+    p = p
+  )
+}
+```
+
+## Formatting of Regression Estimates
+```{r}
+# Format prevalence ratios and 95% confidence intervals
+
+format_pr <- function(x) {
+  sprintf(
+    "%.2f (%.2f-%.2f)",
+    x$PR,
+    x$lower,
+    x$upper
+  )
+}
+```
+## Extraction of Estimates for Table 2
+```{r}
+# Extract PRs and p-values from models
+
+edu_12_crude <- get_pr(
+  model_edu_crude,
+  "maternal_edu12 years"
+)
+
+edu_somecollege_crude <- get_pr(
+  model_edu_crude,
+  "maternal_edu>12 years, non-college grad"
+)
+
+edu_college_crude <- get_pr(
+  model_edu_crude,
+  "maternal_eduCollege graduate"
+)
+
+edu_12_adj <- get_pr(
+  model_edu_adjusted,
+  "maternal_edu12 years"
+)
+
+edu_somecollege_adj <- get_pr(
+  model_edu_adjusted,
+  "maternal_edu>12 years, non-college grad"
+)
+
+edu_college_adj <- get_pr(
+  model_edu_adjusted,
+  "maternal_eduCollege graduate"
+)
+
+hisp_crude <- get_pr(
+  model_hisp_crude,
+  "hispanicHispanic"
+)
+
+hisp_adj <- get_pr(
+  model_hisp_adjusted,
+  "hispanicHispanic"
+)
+
+init_crude <- get_pr(
+  model_init_crude,
+  "hpv_recom"
+)
+
+init_adj <- get_pr(
+  model_init_adjusted,
+  "hpv_recom"
+)
+
+utd_crude <- get_pr(
+  model_utd_crude,
+  "hpv_recom"
+)
+
+utd_adj <- get_pr(
+  model_utd_adjusted,
+  "hpv_recom"
+)
+```
+## Assembly of Table 2
+```{r}
+# Assemble crude and adjusted prevalence ratios and 95% confidence intervals
+table2 <- data.frame(
+  Association = c(
+    "Maternal educational attainment and provider recommendation",
+    "<12 years",
+    "12 years",
+    ">12 years, non-college graduate",
+    "College graduate",
+    "Hispanic ethnicity and provider recommendation",
+    "Non-Hispanic",
+    "Hispanic",
+    "Provider recommendation and HPV initiation",
+    "No recommendation",
+    "Recommendation",
+    "Provider recommendation and HPV up-to-date status",
+    "No recommendation",
+    "Recommendation"
+  ),
+  Crude_PR = c(
+    "",
+    "Reference",
+    format_pr(edu_12_crude),
+    format_pr(edu_somecollege_crude),
+    format_pr(edu_college_crude),
+    "",
+    "Reference",
+    format_pr(hisp_crude),
+    "",
+    "Reference",
+    format_pr(init_crude),
+    "",
+    "Reference",
+    format_pr(utd_crude)
+  ),
+  Adjusted_PR = c(
+    "",
+    "Reference",
+    format_pr(edu_12_adj),
+    format_pr(edu_somecollege_adj),
+    format_pr(edu_college_adj),
+    "",
+    "Reference",
+    format_pr(hisp_adj),
+    "",
+    "Reference",
+    format_pr(init_adj),
+    "",
+    "Reference",
+    format_pr(utd_adj)
+  )
+)
+```
+## Formatting of Table 2
+```{r}
+kableExtra::kbl(
+  table2,
+  format = "latex",
+  booktabs = TRUE,
+  row.names = FALSE,
+  caption = "Crude and adjusted associations with provider recommendation and HPV vaccination outcomes, NIS-Teen 2020-2023",
+  col.names = c(
+    "Association",
+    "Crude PR (95\\% CI)",
+    "Adjusted PR (95\\% CI)"
+  ),
+  align = c("l", "c", "c"),
+  escape = FALSE
+) %>%
+  kableExtra::kable_styling(
+    latex_options = c("hold_position", "scale_down"),
+    font_size = 9,
+    full_width = FALSE
+  ) %>%
+  kableExtra::row_spec(
+    c(1, 6, 9, 12),
+    bold = TRUE
+  ) %>%
+  kableExtra::footnote(
+    general = paste(
+      "PR = prevalence ratio; CI = confidence interval.",
+      "Separate survey-weighted modified Poisson regression models with a log link were estimated for each exposure-outcome association.",
+      "Adjusted models include age, sex, race/ethnicity, region, insurance status, poverty status, and survey year.",
+      "For the Hispanic ethnicity model, non-Hispanic race indicators were included instead of the full race/ethnicity variable to avoid collinearity with Hispanic ethnicity."
+    ),
+    general_title = "Note: ",
+    threeparttable = TRUE
+  )
+```
+
+# Table 3: Effect Modification by Maternal Education and Hispanic Ethnicity
+
+## HPV Vaccine Initiation
+
+### Effect modification by Maternal Education 
+
+```{r}
+# Fit an adjusted survey-weighted modified Poisson regression model
+# with an interaction between provider recommendation and maternal education
+
+model_init_edu_int <- svyglm(
+  hpv_init ~ hpv_recom * maternal_edu +
+    age +
+    sex +
+    race_eth +
+    region +
+    insurance +
+    poverty +
+    year,
+  design = design_analysis,
+  family = quasipoisson(link = "log")
+)
+```
+
+```{r}
+summary(model_init_edu_int)
+```
+
+```{r}
+# Conduct a survey-adjusted Wald test for interaction
+regTermTest(
+  model_init_edu_int,
+  ~ hpv_recom:maternal_edu
+)
+```
+### Estimation of Stratum-Specific Prevalence Ratios
+```{r}
+# Define a helper function to estimate stratum-specific prevalence ratios
+# using linear combinations of regression coefficients
+
+get_stratum_pr <- function(model, main_term, interaction_term = NULL) {
+  
+  b <- coef(model)
+  V <- vcov(model)
+  
+  # Define the contrast vector for the coefficients of interest
+  L <- rep(0, length(b))
+  names(L) <- names(b)
+  
+  L[main_term] <- 1
+  
+  if (!is.null(interaction_term)) {
+    L[interaction_term] <- 1
+  }
+  
+  # Calculate the combined log prevalence ratio
+  estimate <- sum(L * b)
+  
+  # Calculate the standard error accounting for coefficient covariance
+  se <- sqrt(as.numeric(t(L) %*% V %*% L))
+  
+  # Calculate the critical value using model residual degrees of freedom
+  crit <- qt(
+    0.975,
+    df = model$df.residual
+  )
+  
+  # Calculate the two-sided p-value
+  p <- 2 * pt(
+    abs(estimate / se),
+    df = model$df.residual,
+    lower.tail = FALSE
+  )
+  
+  # Return the prevalence ratio, 95% confidence interval, and p-value
+  data.frame(
+    PR = exp(estimate),
+    lower = exp(estimate - crit * se),
+    upper = exp(estimate + crit * se),
+    p = p
+  )
+}
+```
+
+#### Stratum-Specific Estimates by Maternal Education
+
+```{r}
+# Estimate stratum-specific adjusted prevalence ratios
+# and 95% confidence intervals for HPV vaccine initiation
+
+# Less than 12 years (reference education category)
+init_edu_lt12 <- get_stratum_pr(
+  model_init_edu_int,
+  "hpv_recom"
+)
+
+# 12 years
+init_edu_12 <- get_stratum_pr(
+  model_init_edu_int,
+  "hpv_recom",
+  "hpv_recom:maternal_edu12 years"
+)
+
+# More than 12 years, non-college graduate
+init_edu_noncollege <- get_stratum_pr(
+  model_init_edu_int,
+  "hpv_recom",
+  "hpv_recom:maternal_edu>12 years, non-college grad"
+)
+
+# College graduate
+init_edu_college <- get_stratum_pr(
+  model_init_edu_int,
+  "hpv_recom",
+  "hpv_recom:maternal_eduCollege graduate"
+)
+
+# Display stratum-specific regression estimates
+init_edu_lt12
+init_edu_12
+init_edu_noncollege
+init_edu_college
+```
+
+### Effect Modification by Hispanic Ethnicity
+
+```{r}
+# Fit an adjusted survey-weighted modified Poisson regression model
+# with an interaction between provider recommendation and Hispanic ethnicity
+model_init_hisp_int <- svyglm(
+  hpv_init ~ hpv_recom * hispanic +
+    age +
+    sex +
+    nh_black +
+    nh_other +
+    region +
+    insurance +
+    poverty +
+    year,
+  design = design_analysis,
+  family = quasipoisson(link = "log")
+)
+
+summary(model_init_hisp_int)
+```
+```{r}
+regTermTest(
+  model_init_hisp_int,
+  ~ hpv_recom:hispanic
+)
+```
+#### Stratum-Specific Estimates by Hispanic Ethnicity
+```{r}
+# Estimate stratum-specific adjusted prevalence ratios
+# and 95% confidence intervals for HPV vaccine initiation
+
+# Non-Hispanic
+init_hisp_nonhisp <- get_stratum_pr(
+  model_init_hisp_int,
+  "hpv_recom"
+)
+
+# Hispanic
+init_hisp_hisp <- get_stratum_pr(
+  model_init_hisp_int,
+  "hpv_recom",
+  "hpv_recom:hispanicHispanic"
+)
+#Display stratum-specific regression estimates
+init_hisp_nonhisp
+init_hisp_hisp
+```
+## HPV Up-to-Date Status
+
+### Effect Modification by Maternal Education
+
+```{r}
+
+# Fit an adjusted survey-weighted modified Poisson regression model
+# with an interaction between provider recommendation and maternal education
+
+model_utd_edu_int <- svyglm(
+  hpv_utd ~ hpv_recom * maternal_edu +
+    age +
+    sex +
+    race_eth +
+    region +
+    insurance +
+    poverty +
+    year,
+  design = design_analysis,
+  family = quasipoisson(link = "log")
+)
+```
+
+```{r}
+summary(model_utd_edu_int)
+```
+```{r}
+# Conduct a survey-adjusted Wald test for interaction
+regTermTest(
+  model_utd_edu_int,
+  ~ hpv_recom:maternal_edu
+)
+```
+#### Stratum-Specific Estimates by Maternal Education
+```{r}
+# Estimate stratum-specific adjusted prevalence ratios
+# and 95% confidence intervals for HPV up-to-date status
+
+# Less than 12 years (reference education category)
+
+utd_edu_lt12 <- get_stratum_pr(
+  model_utd_edu_int,
+  "hpv_recom"
+)
+
+# 12 years
+utd_edu_12 <- get_stratum_pr(
+  model_utd_edu_int,
+  "hpv_recom",
+  "hpv_recom:maternal_edu12 years"
+)
+
+# >12 years, non-college graduate
+utd_edu_noncollege <- get_stratum_pr(
+  model_utd_edu_int,
+  "hpv_recom",
+  "hpv_recom:maternal_edu>12 years, non-college grad"
+)
+
+# College graduate
+utd_edu_college <- get_stratum_pr(
+  model_utd_edu_int,
+  "hpv_recom",
+  "hpv_recom:maternal_eduCollege graduate"
+)
+# Display stratum-specific regression estimates
+utd_edu_lt12
+utd_edu_12
+utd_edu_noncollege
+utd_edu_college
+```
+### Effect Modification by Hispanic Ethnicity
+
+```{r}
+# Fit an adjusted survey-weighted modified Poisson regression model
+# with an interaction between provider recommendation and Hispanic ethnicity
+
+model_utd_hisp_int <- svyglm(
+  hpv_utd ~ hpv_recom * hispanic +
+    age +
+    sex +
+    nh_black +
+    nh_other +
+    region +
+    insurance +
+    poverty +
+    year,
+  design = design_analysis,
+  family = quasipoisson(link = "log")
+)
+```
+```{r}
+# Conduct a survey-adjusted Wald test for interaction
+regTermTest(
+  model_utd_hisp_int,
+  ~ hpv_recom:hispanic
+)
+```
+#### Stratum-Specific Estimates by Hispanic Ethnicity
+```{r}
+# Estimate stratum-specific adjusted prevalence ratios
+# and 95% confidence intervals for HPV up-to-date status
+
+# Non-Hispanic
+utd_hisp_nonhisp <- get_stratum_pr(
+  model_utd_hisp_int,
+  "hpv_recom"
+)
+
+# Hispanic
+utd_hisp_hisp <- get_stratum_pr(
+  model_utd_hisp_int,
+  "hpv_recom",
+  "hpv_recom:hispanicHispanic"
+)
+
+# Display stratum-specific regression estimates
+utd_hisp_nonhisp
+utd_hisp_hisp
+```
+## Assembly of Table 3
+```{r}
+# Assemble stratum-specific adjusted prevalence ratios
+# and 95% confidence intervals for both HPV vaccination outcomes
+format_stratum_pr <- function(x) {
+  sprintf("%.2f (%.2f-%.2f)", x$PR, x$lower, x$upper)
+}
+```
+```{r}
+table3 <- data.frame(
+  Outcome_Modifier = c(
+    "HPV initiation — Maternal education",
+    "",
+    "",
+    "",
+    "",
+    "HPV initiation — Hispanic ethnicity",
+    "",
+    "",
+    "HPV up-to-date — Maternal education",
+    "",
+    "",
+    "",
+    "",
+    "HPV up-to-date — Hispanic ethnicity",
+    "",
+    ""
+  ),
+  
+  Stratum = c(
+    "",
+    "<12 years",
+    "12 years",
+    ">12 years, non-college graduate",
+    "College graduate",
+    
+    "",
+    "Non-Hispanic",
+    "Hispanic",
+    
+    "",
+    "<12 years",
+    "12 years",
+    ">12 years, non-college graduate",
+    "College graduate",
+    
+    "",
+    "Non-Hispanic",
+    "Hispanic"
+  ),
+  
+  Adjusted_PR = c(
+    "",
+    format_stratum_pr(init_edu_lt12),
+    format_stratum_pr(init_edu_12),
+    format_stratum_pr(init_edu_noncollege),
+    format_stratum_pr(init_edu_college),
+    
+    "",
+    format_stratum_pr(init_hisp_nonhisp),
+    format_stratum_pr(init_hisp_hisp),
+    
+    "",
+    format_stratum_pr(utd_edu_lt12),
+    format_stratum_pr(utd_edu_12),
+    format_stratum_pr(utd_edu_noncollege),
+    format_stratum_pr(utd_edu_college),
+    
+    "",
+    format_stratum_pr(utd_hisp_nonhisp),
+    format_stratum_pr(utd_hisp_hisp)
+  )
+)
+```
+
+## Formatting of Table 3
+
+```{r table3-final, echo=FALSE, results='asis'}
+# Generate publication-ready table of stratum-specific estimates
+
+kableExtra::kbl(
+  table3,
+  format = "latex",
+  booktabs = TRUE,
+  row.names = FALSE,
+  caption = "Effect modification of the association between provider recommendation and HPV vaccination outcomes, NIS-Teen 2020-2023",
+  col.names = c(
+    "Outcome / Effect modifier",
+    "Stratum",
+    "Adjusted PR (95% CI)"
+  ),
+  align = c("l", "l", "c"),
+  escape = TRUE
+) %>%
+  kableExtra::kable_styling(
+    latex_options = c("hold_position", "scale_down"),
+    font_size = 9,
+    full_width = FALSE
+  ) %>%
+  kableExtra::row_spec(
+    c(1, 6, 9, 14),
+    bold = TRUE
+  ) %>%
+  kableExtra::footnote(
+    general = paste(
+      "PR = prevalence ratio; CI = confidence interval.",
+      "Adjusted prevalence ratios were estimated using survey-weighted modified Poisson regression models with a log link.",
+      "Models were adjusted for age, sex, race/ethnicity, region, insurance status, poverty status, and survey year.",
+      "For Hispanic ethnicity interaction models, non-Hispanic race indicators were included instead of the full race/ethnicity variable to avoid collinearity."
+    ),
+    general_title = "Note: ",
+    threeparttable = TRUE
+  )
+```
+
+# Temporal Trends in HPV Provider Recommendation and Vaccination
+
+## Annual Weighted Prevalence Estimates
+
+```{r}
+# Estimate annual weighted prevalence and 95% confidence intervals
+# for parent-reported receipt of HPV vaccine provider recommendations
+
+recom_by_year <- svyby(
+  ~hpv_recom,
+  ~year,
+  design_analysis,
+  svymean,
+  na.rm = TRUE,
+  vartype = "ci"
+)
+
+recom_by_year
+```
+```{r}
+# Estimate annual weighted prevalence and 95% confidence intervals
+# for provider-verified HPV vaccine initiation
+
+init_by_year <- svyby(
+  ~hpv_init,
+  ~year,
+  design_analysis,
+  svymean,
+  na.rm = TRUE,
+  vartype = "ci"
+)
+
+init_by_year
+```
+
+```{r}
+# Estimate annual weighted prevalence and 95% confidence intervals
+# for provider-verified HPV up-to-date status
+
+utd_by_year <- svyby(
+  ~hpv_utd,
+  ~year,
+  design_analysis,
+  svymean,
+  na.rm = TRUE,
+  vartype = "ci"
+)
+
+utd_by_year
+```
+
+## Temporal Trends in Provider Recommendation
+
+### Stratification by Maternal Education
+
+```{r}
+# Estimate annual weighted prevalence and 95% confidence intervals
+# for parent-reported receipt of HPV vaccine provider recommendations
+# stratified by maternal education
+
+recom_year_edu <- svyby(
+  ~hpv_recom,
+  ~year + maternal_edu,
+  design_analysis,
+  svymean,
+  na.rm = TRUE,
+  vartype = "ci"
+)
+
+print(recom_year_edu, row.names = FALSE)
+```
+
+### Stratification by Hispanic Ethnicity
+```{r}
+# Estimate annual weighted prevalence and 95% confidence intervals
+# for parent-reported receipt of HPV vaccine provider recommendations
+# stratified by Hispanic ethnicity
+recom_year_hisp <- svyby(
+  ~hpv_recom,
+  ~year + hispanic,
+  design_analysis,
+  svymean,
+  na.rm = TRUE,
+  vartype = "ci"
+)
+
+print(recom_year_hisp, row.names = FALSE)
+```
+
+### Statistical Tests of Temporal Differences
+
+#### Maternal Education
+```{r}
+# Fit an adjusted survey-weighted logistic regression model
+# to assess whether temporal patterns in provider recommendation
+# differ by maternal education
+
+
+model_recom_year_edu <- svyglm(
+  hpv_recom ~ year * maternal_edu +
+    age +
+    sex +
+    race_eth +
+    region +
+    insurance +
+    poverty,
+  design = design_analysis,
+  family = quasibinomial()
+)
+
+# Conduct a survey-adjusted Wald test for interaction
+regTermTest(
+  model_recom_year_edu,
+  ~ year:maternal_edu
+)
+```
+#### Hispanic Ethnicity
+```{r}
+# Fit an adjusted survey-weighted logistic regression model
+# to assess whether temporal patterns in provider recommendation
+# differ by Hispanic ethnicity
+
+model_recom_year_hisp <- svyglm(
+  hpv_recom ~ year * hispanic +
+    age +
+    sex +
+    nh_black +
+    nh_other +
+    region +
+    insurance +
+    poverty,
+  design = design_analysis,
+  family = quasibinomial()
+)
+# Conduct a survey-adjusted Wald test for interaction
+regTermTest(
+  model_recom_year_hisp,
+  ~ year:hispanic
+)
+```
+## Temporal Trends in HPV Vaccine Initiation
+
+### Stratification by Maternal Education
+
+```{r}
+# Estimate annual weighted prevalence and 95% confidence intervals
+# for provider-verified HPV vaccine initiation
+# stratified by maternal education
+init_year_edu <- svyby(
+  ~hpv_init,
+  ~year + maternal_edu,
+  design_analysis,
+  svymean,
+  na.rm = TRUE,
+  vartype = "ci"
+)
+```
+### Stratification by Hispanic Ethnicity
+```{r}
+# Estimate annual weighted prevalence and 95% confidence intervals
+# for provider-verified HPV vaccine initiation
+# stratified by Hispanic ethnicity
+init_year_hisp <- svyby(
+  ~hpv_init,
+  ~year + hispanic,
+  design_analysis,
+  svymean,
+  na.rm = TRUE,
+  vartype = "ci"
+)
+
+print(init_year_hisp, row.names = FALSE)
+```
+### Statistical Tests of Temporal Differences
+
+#### Maternal Education
+```{r}
+# Fit an adjusted survey-weighted logistic regression model
+# to assess whether temporal patterns in HPV vaccine initiation
+# differ by maternal education
+model_init_year_edu <- svyglm(
+  hpv_init ~ year * maternal_edu +
+    age +
+    sex +
+    race_eth +
+    region +
+    insurance +
+    poverty,
+  design = design_analysis,
+  family = quasibinomial()
+)
+# Conduct survey-adjusted Wald test for interaction
+regTermTest(
+  model_init_year_edu,
+  ~ year:maternal_edu
+)
+```
+#### Hispanic Ethnicity
+```{r}
+# Fit an adjusted survey-weighted logistic regression model
+# to assess whether temporal patterns in HPV vaccine initiation
+# differ by Hispanic ethnicity
+model_init_year_hisp <- svyglm(
+  hpv_init ~ year * hispanic +
+    age +
+    sex +
+    nh_black +
+    nh_other +
+    region +
+    insurance +
+    poverty,
+  design = design_analysis,
+  family = quasibinomial()
+)
+# Conduct a survey-adjusted Wald test for interaction
+regTermTest(
+  model_init_year_hisp,
+  ~ year:hispanic
+)
+```
+## Temporal Trends in HPV Up-to-Date Status
+
+### Statistical Tests of Temporal Differences
+
+#### Maternal Education
+```{r}
+# Fit an adjusted survey-weighted logistic regression model
+# to assess whether temporal patterns in HPV up-to-date status
+# differ by maternal education
+model_utd_year_edu <- svyglm(
+  hpv_utd ~ year * maternal_edu +
+    age +
+    sex +
+    race_eth +
+    region +
+    insurance +
+    poverty,
+  design = design_analysis,
+  family = quasibinomial()
+)
+# Conduct a survey-adjusted Wald test for interaction
+regTermTest(
+  model_utd_year_edu,
+  ~ year:maternal_edu
+)
+```
+#### Hispanic Ethnicity
+```{r}
+# Fit an adjusted survey-weighted logistic regression model
+# to assess whether temporal patterns in HPV up-to-date status
+# differ by Hispanic ethnicity
+model_utd_year_hisp <- svyglm(
+  hpv_utd ~ year * hispanic +
+    age +
+    sex +
+    nh_black +
+    nh_other +
+    region +
+    insurance +
+    poverty,
+  design = design_analysis,
+  family = quasibinomial()
+)
+# Conduct a survey-adjusted Wald test for interaction
+regTermTest(
+  model_utd_year_hisp,
+  ~ year:hispanic
+)
+```
+# Visualization of Temporal Trends
+## Figure 2: Provider Recommendation by Maternal Education
+```{r}
+
+recom_year_edu_plot <- recom_year_edu %>%
+  mutate(
+    hpv_recom_pct = hpv_recom * 100,
+    ci_l_pct = ci_l * 100,
+    ci_u_pct = ci_u * 100
+  )
+
+ggplot(
+  recom_year_edu_plot,
+  aes(
+    x = year,
+    y = hpv_recom_pct,
+    group = maternal_edu,
+    linetype = maternal_edu,
+    shape = maternal_edu
+  )
+) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 2.5) +
+  geom_errorbar(
+    aes(
+      ymin = ci_l_pct,
+      ymax = ci_u_pct
+    ),
+    width = 0.08
+  ) +
+  labs(
+    title = "Parent-reported provider recommendation for HPV vaccination by maternal education, 2020-2023",
+    x = "Survey year",
+    y = "Parent-reported HPV provider recommendation (%)",
+    linetype = "Maternal education",
+    shape = "Maternal education",
+    caption = "Percentages are survey-weighted estimates; error bars represent 95% confidence intervals."
+  ) +
+  scale_y_continuous(
+    limits = c(50, 100),
+    breaks = seq(50, 100, 10)
+  ) +
+  theme_minimal() +
+theme(
+  plot.title = element_text(size = 10),
+  plot.caption = element_text(size = 8)
+)
+```
+## Figure 3: Provider Recommendation by Hispanic Ethnicity
+```{r}
+recom_year_hisp_plot <- recom_year_hisp %>%
+  mutate(
+    hpv_recom_pct = hpv_recom * 100,
+    ci_l_pct = ci_l * 100,
+    ci_u_pct = ci_u * 100
+  )
+
+ggplot(
+  recom_year_hisp_plot,
+  aes(
+    x = year,
+    y = hpv_recom_pct,
+    group = hispanic,
+    linetype = hispanic,
+    shape = hispanic
+  )
+) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 2.5) +
+  geom_errorbar(
+    aes(
+      ymin = ci_l_pct,
+      ymax = ci_u_pct
+    ),
+    width = 0.08
+  ) +
+  labs(
+  title = "Parent-reported provider recommendation for HPV vaccination by Hispanic ethnicity, 2020-2023",
+  x = "Survey year",
+  y = "Parent-reported HPV provider recommendation (%)",
+  linetype = "Hispanic ethnicity",
+  shape = "Hispanic ethnicity",
+  caption = "Percentages are survey-weighted estimates; error bars represent 95% confidence intervals."
+) +
+scale_y_continuous(
+  limits = c(50, 100),
+  breaks = seq(50, 100, 10)
+) +
+theme_minimal() +
+theme(
+  plot.title = element_text(size = 10),
+  plot.caption = element_text(size = 8)
+)
+```
+
+Weighted annual prevalence of parent-reported provider recommendation by maternal educational attainment and Hispanic ethnicity, NIS-Teen 2020-2023. Error bars represent 95% confidence intervals. Year-by-group interaction tests were not statistically significant.
+
+## Figure 4: HPV Vaccine Initiation by Maternal Education
+
+```{r}
+init_year_edu_plot <- init_year_edu %>%
+  mutate(
+    hpv_init_pct = hpv_init * 100,
+    ci_l_pct = ci_l * 100,
+    ci_u_pct = ci_u * 100
+  )
+
+ggplot(
+  init_year_edu_plot,
+  aes(
+    x = year,
+    y = hpv_init_pct,
+    group = maternal_edu,
+    linetype = maternal_edu,
+    shape = maternal_edu
+  )
+) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 2.5) +
+  geom_errorbar(
+    aes(
+      ymin = ci_l_pct,
+      ymax = ci_u_pct
+    ),
+    width = 0.08
+  ) +
+  labs(
+    title = "HPV vaccine initiation by maternal education, 2020-2023",
+    x = "Survey year",
+    y = "HPV vaccine initiation (%)",
+    linetype = "Maternal education",
+    shape = "Maternal education",
+    caption = "Survey-weighted estimates;\nerror bars represent 95% confidence intervals."
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 10),
+    plot.caption = element_text(size = 8)
+  )
+```
+## Figure 5: HPV Vaccine Initiation by Hispanic Ethnicity
+```{r}
+init_year_hisp_plot <- init_year_hisp %>%
+  mutate(
+    hpv_init_pct = hpv_init * 100,
+    ci_l_pct = ci_l * 100,
+    ci_u_pct = ci_u * 100
+  )
+
+ggplot(
+  init_year_hisp_plot,
+  aes(
+    x = year,
+    y = hpv_init_pct,
+    group = hispanic,
+    linetype = hispanic,
+    shape = hispanic
+  )
+) +
+  geom_line(linewidth = 0.8) +
+  geom_point(size = 2.5) +
+  geom_errorbar(
+    aes(
+      ymin = ci_l_pct,
+      ymax = ci_u_pct
+    ),
+    width = 0.08
+  ) +
+  labs(
+    title = "HPV vaccine initiation by Hispanic ethnicity, 2020-2023",
+    x = "Survey year",
+    y = "HPV vaccine initiation (%)",
+    linetype = "Hispanic ethnicity",
+    shape = "Hispanic ethnicity",
+    caption = "Percentages are survey-weighted estimates; error bars represent 95% confidence intervals."
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 10),
+    plot.caption = element_text(size = 8)
+  )
+```
+
+#Flow Chart of Inclusion and Exclusion Criteria
+
+```{r sample_flowchart, echo=FALSE, message=FALSE, warning=FALSE, fig.width=8, fig.height=7, out.width="100%", fig.align="center"}
+flowchart <- grViz("
+digraph flowchart {
+
+  graph [
+    layout = dot,
+    rankdir = TB,
+    bgcolor = white,
+    nodesep = 0.4,
+    ranksep = 0.5
+  ]
+
+  node [
+    shape = box,
+    style = 'rounded,filled',
+    fillcolor = '#F2F5F9',
+    color = '#426387',
+    fontname = Helvetica,
+    fontsize = 12,
+    margin = '0.20,0.15',
+    width = 4.5
+  ]
+
+  edge [
+    color = '#426387',
+    arrowsize = 0.7,
+    penwidth = 1.3
+  ]
+
+  A [label = 'Pooled NIS-Teen datasets (2020–2023)\\nn = 176,702']
+
+  B [label = 'Adequate provider data and valid\\nprovider-phase survey weight\\nn = 70,776']
+
+  C [label = 'Non-missing provider recommendation\\nn = 65,275']
+
+  D [label = 'Final complete-case analytic sample\\nn = 63,389',
+     fillcolor = '#DDE9F6',
+     penwidth = 2]
+
+  E1 [label = 'Excluded: inadequate provider data\\nor invalid provider-phase weight\\nn = 105,926',
+      fillcolor = '#FFF5F0',
+      color = '#C58A75',
+      fontsize = 10,
+      width = 3.5]
+
+  E2 [label = 'Excluded: missing provider\\nrecommendation\\nn = 5,501',
+      fillcolor = '#FFF5F0',
+      color = '#C58A75',
+      fontsize = 10,
+      width = 3.5]
+
+  E3 [label = 'Excluded: missing outcome, effect\\nmodifier, or covariate data\\nn = 1,886',
+      fillcolor = '#FFF5F0',
+      color = '#C58A75',
+      fontsize = 10,
+      width = 3.5]
+
+  A -> B
+  B -> C
+  C -> D
+
+  A -> E1
+  B -> E2
+  C -> E3
+
+  {rank=same; B; E1}
+  {rank=same; C; E2}
+  {rank=same; D; E3}
+
+}
+")
+
+svg <- DiagrammeRsvg::export_svg(flowchart)
+rsvg::rsvg_png(charToRaw(svg), "sample_flowchart.png",
+               width = 1600)
+
+knitr::include_graphics("sample_flowchart.png")
+```
+
+# Reproducibility and Software Information
+
+```{r}
+sessionInfo()
+```
