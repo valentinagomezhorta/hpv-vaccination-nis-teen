@@ -1,7 +1,6 @@
 # Provider recommendations and adolescent HPV vaccination in the United States
 
-**Valentina Gomez** · MPH capstone in Epidemiology and Biostatistics  
-CUNY Graduate School of Public Health and Health Policy · 2026
+**Valentina Gomez** 
 
 [View the annotated R analysis](Gomez_Capstone_Analysis.Rmd) · [Get the CDC data](https://www.cdc.gov/nis/php/datasets-teen/index.html)
 
